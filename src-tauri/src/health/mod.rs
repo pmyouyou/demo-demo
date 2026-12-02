@@ -79,6 +79,15 @@ pub fn read_cache() -> Snapshot {
             return snap;
         }
     }
+    // 兼容旧版 Windows：缓存曾写到 %LOCALAPPDATA%\SmartPets
+    if let Ok(base) = std::env::var("LOCALAPPDATA") {
+        let legacy = PathBuf::from(base).join("SmartPets").join("health-cache.json");
+        if let Ok(text) = std::fs::read_to_string(legacy) {
+            if let Ok(snap) = serde_json::from_str(&text) {
+                return snap;
+            }
+        }
+    }
     // 兼容旧版 macOS：缓存曾写到启动目录下的 ./SmartPets
     let legacy = PathBuf::from(".").join("SmartPets").join("health-cache.json");
     if let Ok(text) = std::fs::read_to_string(legacy) {
