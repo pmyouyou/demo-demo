@@ -13,8 +13,13 @@ import type { PetState } from "./state";
 import { loadSpecies, speciesById, resolvePose, type SpeciesDef, type SpeciesId } from "./species";
 import { Skeleton } from "./skeleton";
 
-/** 这几个状态姿势跨度太大，仍走整图；其余全部关节驱动 */
-const STATIC_STATES = new Set(["sleep", "roll"]);
+/**
+ * 这几个状态姿势跨度太大，整图比骨骼更像“那个动作”：
+ * 玩毛线、睡觉、露肚皮、提醒都保留原图；跑有专门的冲刺姿势图，
+ * 整图的腾空感比骨骼版走路姿势强得多，也一并没有穿模风险。
+ * 只有走用骨骼——那套图本来就是走姿，耳朵和尾巴能动起来。
+ */
+const STATIC_STATES = new Set(["idle", "sleep", "roll", "play", "belly", "remind", "run", "jump"]);
 
 /** 一只猫的姿势图。fit 决定以高还是以宽为基准对齐，避免低伏姿势被放大 */
 interface Pose {
@@ -101,6 +106,9 @@ export class PetRig {
   private skel = new Skeleton();
   private skelFor = "";
   private skelToken = 0;
+  /** 待机原图的小动作：只做整体位移/倾斜/压缩，不切图、不拼关节 */
+  private idleMicro: { name: string; start: number; until: number } | null = null;
+  private nextIdleMicro = 0;
 
   constructor() {
     this.warmup();
@@ -157,6 +165,12 @@ export class PetRig {
     this.theme = theme;
   }
 
+  /** 本地预览用：强制播放一个待机小动作 */
+  forceMicro(name: string, now = performance.now()) {
+    this.idleMicro = { name, start: now, until: now + 1400 };
+    this.nextIdleMicro = now + 5000;
+  }
+
   /** 面板相对宠物中心的方向，已归一化到 [-1,1] */
   setGaze(dx: number, dy: number) {
     this.gaze.dx = Math.max(-1, Math.min(1, dx));
@@ -183,6 +197,37 @@ export class PetRig {
     const t = now / 1000;
     const elapsed = now - this.stateAt;
     const motion = MOTION[this.state];
+
+    // 待机小动作：只在原图路径生效，绝不改关节，因此不会出现穿模
+    if (this.state === "idle") {
+      if (!this.idleMicro && now > this.nextIdleMicro) {
+        const names = ["peek", "hop", "sway", "perk"];
+        const name = names[Math.floor(Math.random() * names.length)];
+        this.idleMicro = { name, start: now, until: now + 900 + Math.random() * 700 };
+        this.nextIdleMicro = this.idleMicro.until + 4200 + Math.random() * 5200;
+      }
+      if (this.idleMicro && now > this.idleMicro.until) this.idleMicro = null;
+    } else {
+      this.idleMicro = null;
+    }
+    const micro = this.idleMicro?.name ?? "";
+    const mt = this.idleMicro ? (now - this.idleMicro.start) / 1000 : 0;
+    let idleHop = 0;
+    let idleTilt = 0;
+    let idleSway = 0;
+    let idleSquash = 1;
+    if (micro === "peek") {
+      idleTilt = Math.sin(mt * 3.2) * 2.4;
+      idleSway = Math.sin(mt * 3.2) * 2.2;
+    } else if (micro === "hop") {
+      idleHop = Math.abs(Math.sin(mt * 7)) * 7;
+      idleSquash = 1 + Math.sin(mt * 7) * 0.012;
+    } else if (micro === "sway") {
+      idleTilt = Math.sin(mt * 3.6) * 3.2;
+    } else if (micro === "perk") {
+      idleTilt = Math.sin(mt * 2.2) * 1.2;
+      idleSquash = 1.012;
+    }
 
     // 视线分档做一点迟滞，避免面板小幅移动时换图抖动
     this.gazeShown += (this.gaze.dx - this.gazeShown) * Math.min(1, dt / 220);
@@ -229,9 +274,9 @@ export class PetRig {
     const sprite = this.sprite(pose.src);
     if (!sprite.ok) return;
 
-    const anchorX = x;
-    const anchorY = groundY - lift - bob;
-    const scale = this.poseScale(pose, sprite.img, w, h) * breathe;
+    const anchorX = x + idleSway;
+    const anchorY = groundY - lift - bob - idleHop;
+    const scale = this.poseScale(pose, sprite.img, w, h) * breathe * idleSquash;
     const isSheet = sprite.img.naturalWidth === FRAME_W * SHEET_COLS;
     const drawW = (isSheet ? FRAME_W : sprite.img.naturalWidth) * scale;
     const drawH = (isSheet ? FRAME_H : sprite.img.naturalHeight) * scale;
@@ -246,7 +291,7 @@ export class PetRig {
     else if (rock) ctx.rotate((rock * Math.PI) / 180);
     // 看向面板时轻微侧倾，头跟着焦点走
     if (this.state === "idle" || this.state === "belly" || this.state === "remind") {
-      ctx.rotate(((this.gaze.dy * -1.4) * Math.PI) / 180);
+      ctx.rotate(((this.gaze.dy * -1.4 + idleTilt) * Math.PI) / 180);
     }
 
     if (this.state === "walk" && isSheet) {
