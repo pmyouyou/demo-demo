@@ -41,6 +41,8 @@ const SPEED: Partial<Record<PetState, number>> = {
 
 let state: PetState = "idle";
 let lastState: PetState = "idle";
+/** 本地预览固定动作时，健康快照不再打断它 */
+let debugState: PetState | null = null;
 let until = 0;
 let x = 0;
 let targetX = 0;
@@ -184,7 +186,13 @@ function loop(now: number) {
     const [lo, hi] = bounds();
     if ((faceDir > 0 && x >= targetX) || (faceDir < 0 && x <= targetX) || x <= lo || x >= hi) {
       x = Math.min(hi, Math.max(lo, x));
-      enter("idle", randomBetween(900, 1800));
+      if (debugState) {
+        // 预览固定走路/奔跑时来回走，不自动切回 idle
+        faceDir *= -1;
+        targetX = faceDir > 0 ? hi : lo;
+      } else {
+        enter("idle", randomBetween(900, 1800));
+      }
     }
   } else if (!until || now > until) {
     const next = pickNext();
@@ -246,6 +254,7 @@ document.body.addEventListener("contextmenu", (e) => {
 
 // 健康数据变了：立刻重算"该不该摊着"，不用等下个整周期
 onSnapshot(() => {
+  if (debugState) return;
   if (state === "walk" || state === "run" || state === "crawl") return;
   until = performance.now() - 1;
 });
@@ -302,7 +311,17 @@ window.addEventListener("resize", () => {
 });
 
 fitCanvas();
-startPolling();
 startReminders(showReminder);
-enter("idle", 800);
+// 便于本地预览固定某个动作；正式运行不带参数时仍从 idle 开始
+const forced = new URLSearchParams(location.search).get("state") as PetState | null;
+const states: PetState[] = ["idle", "walk", "run", "jump", "crawl", "roll", "sleep", "belly", "play", "remind"];
+if (forced && states.includes(forced)) {
+  debugState = forced;
+  enter(forced, 600000);
+} else {
+  enter("idle", 800);
+}
+const forcedMicro = new URLSearchParams(location.search).get("micro");
+if (forcedMicro) rig.forceMicro(forcedMicro);
+startPolling();
 requestAnimationFrame(loop);
