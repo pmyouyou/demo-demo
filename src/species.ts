@@ -86,11 +86,14 @@ export function resolvePose(species: SpeciesDef, state: PetState): string {
       ? ["run", "walk", "idle"]
       : state === "walk"
         ? ["walk", "run", "idle"]
-        : state === "sleep"
-          ? ["sleep", "idle"]
-          : state === "play"
-            ? ["play", "idle"]
-            : ["idle"];
+        : state === "jump"
+          // 腾空时用冲刺姿势，四肢舒展，比坐着凭空升起自然
+          ? ["run", "walk", "idle"]
+          : state === "sleep"
+            ? ["sleep", "idle"]
+            : state === "play"
+              ? ["play", "idle"]
+              : ["idle"];
   for (const s of order) {
     const hit = p[s];
     if (hit) return hit;
