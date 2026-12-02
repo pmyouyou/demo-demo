@@ -184,10 +184,9 @@ fn handle(stream: &mut TcpStream, state: &ReceiverState) -> std::io::Result<()> 
             }
 
             // 内存里放最新值，面板收到事件后不必等磁盘节流窗口
-            if let Ok(hs) = state.app.state::<HealthState>() {
-                if let Ok(mut g) = hs.latest.lock() {
-                    *g = Some(snap.clone());
-                }
+            let hs = state.app.state::<HealthState>();
+            if let Ok(mut g) = hs.latest.lock() {
+                *g = Some(snap.clone());
             }
 
             let now = now_epoch();
