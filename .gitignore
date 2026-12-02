@@ -1,0 +1,24 @@
+# 依赖
+node_modules/
+
+# 构建产物（前端）
+dist/
+dist-web/
+
+# 构建产物（Rust / Tauri）
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# 安装包与打包中间物
+build/
+*.exe
+*.msi
+*.nsi.bak
+
+# 日志与临时文件
+*.log
+logs/
+tmp/
+.DS_Store
+Thumbs.db
+__pycache__/

@@ -1,0 +1,14 @@
+{
+ "id": "rat",
+ "size": 768,
+ "layers": [
+  {
+   "id": "body",
+   "pivot": [
+    0.5,
+    0.72
+   ],
+   "file": "body.webp"
+  }
+ ]
+}

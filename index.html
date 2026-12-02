@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>SmartPets</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body class="petpage">
+    <div id="stage" class="petstage">
+      <canvas id="pet" width="520" height="520"></canvas>
+      <div id="bubble" class="bubble hidden"><span id="bubble-icon">✦</span></div>
+      <div id="reminder" class="reminder hidden" role="status">
+        <span id="reminder-text"></span>
+        <button id="reminder-ack" type="button">知道了</button>
+        <button id="reminder-water" type="button">喝过了</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

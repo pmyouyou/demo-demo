@@ -1,0 +1,472 @@
+/* ────────────────────────────────────────────────────────────
+   SmartPets · 桌面小组件外观
+   参照 Apple 平台视觉语言：
+   · 一块不透明小组件（窗口本身即卡面，圆角由系统绘制）
+   · 系统字体、等宽数字，层级只有“标题 / 数值 / 说明”三级
+   · 系统色只用在图标上，正文保持中性灰
+   · 动效极短、只为回应，不做装饰性动画
+   ──────────────────────────────────────────────────────────── */
+
+:root {
+  --label: #1d1d1f;
+  --label-2: rgba(60, 60, 67, 0.62);
+  --label-3: rgba(60, 60, 67, 0.44);
+  --hairline: rgba(60, 60, 67, 0.12);
+  --fill: rgba(120, 120, 128, 0.11);
+  --fill-strong: rgba(120, 120, 128, 0.14);
+  --surface-a: rgba(255, 255, 255, 0.99);
+  --surface-b: rgba(248, 246, 250, 0.975);
+  --rim: rgba(255, 255, 255, 0.72);
+  --shadow: 0 1px 1px rgba(20, 20, 40, 0.05), 0 10px 26px -12px rgba(20, 20, 40, 0.34),
+    0 26px 60px -30px rgba(20, 20, 40, 0.42);
+
+  --orange: #ff9f0a;
+  --indigo: #5e5ce6;
+  --pink: #ff375f;
+  --teal: #30b0c7;
+  --green: #34c759;
+  --amber: #ffb340;
+  --mint: #00b894;
+  --violet: #af52de;
+  --sky: #32ade6;
+  --rose: #ff6b81;
+  /* 面板浓度：越接近 1 越白实，越低越像雾面玻璃——由设置窗写入 */
+  --glass-tint: rgba(255, 255, 255, 0.86);
+  /* 卡片投影：窗口是透明的，影子由卡片自己画，所以四周留 12px 白边放它 */
+  --panel-shadow: 0 1px 1px rgba(20, 20, 40, 0.05), 0 8px 20px -8px rgba(20, 20, 40, 0.26),
+    0 22px 48px -24px rgba(20, 20, 40, 0.32);
+  --panel-rim: rgba(255, 255, 255, 0.55);
+}
+
+@media (prefers-color-scheme: dark) {
+  html,
+  body { background: #1c1c1e; }
+  :root {
+    --label: #f5f5f7;
+    --label-2: rgba(235, 235, 245, 0.62);
+    --label-3: rgba(235, 235, 245, 0.42);
+    --hairline: rgba(235, 235, 245, 0.14);
+    --fill: rgba(120, 120, 128, 0.24);
+    --fill-strong: rgba(120, 120, 128, 0.32);
+    --surface-a: rgba(40, 40, 43, 0.99);
+    --surface-b: rgba(28, 28, 30, 0.98);
+    --rim: rgba(255, 255, 255, 0.09);
+    --shadow: 0 1px 1px rgba(0, 0, 0, 0.4), 0 10px 26px -12px rgba(0, 0, 0, 0.6),
+      0 26px 60px -30px rgba(0, 0, 0, 0.7);
+    --glass-tint: rgba(28, 28, 31, 0.84);
+    --panel-shadow: 0 1px 1px rgba(0, 0, 0, 0.36), 0 8px 20px -8px rgba(0, 0, 0, 0.5),
+      0 22px 48px -24px rgba(0, 0, 0, 0.56);
+    --panel-rim: rgba(255, 255, 255, 0.09);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: #f8f6fa;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
+    "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body.dragging { cursor: grabbing; }
+
+body.metricspage { background: transparent; }
+html:has(body.metricspage) { background: transparent; }
+
+/* 指标页的卡片：窗口整块透明，只剩一张带投影的圆角浮卡 */
+.metricspage body { overflow: hidden; }
+
+.metricspage .widget {
+  position: relative;
+  inset: auto;
+  width: 336px;
+  margin: 12px;
+  border-radius: 16px;
+  background: linear-gradient(168deg, rgba(255, 255, 255, 0.26), rgba(248, 246, 250, 0.08)),
+    var(--glass-tint);
+  box-shadow: var(--panel-shadow), inset 0 0 0 1px var(--panel-rim);
+}
+
+/* ── 小组件本体 ─────────────────────────────────────────── */
+.widget {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  border-radius: 0;
+  background: linear-gradient(168deg, rgba(255, 255, 255, 0.7), rgba(248, 246, 250, 0.44));
+  box-shadow: none;
+  transition: box-shadow 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+  overflow: hidden;
+}
+
+/* 右上角一层极淡的暖光，避免整块死白 */
+.widget::before {
+  content: "";
+  position: absolute;
+  inset: -40% -30% auto auto;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 122, 146, 0.13), transparent 68%);
+  pointer-events: none;
+}
+
+.widget:hover { box-shadow: none; }
+
+/* ── 标题栏 ─────────────────────────────────────────────── */
+.bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 2px 0 6px;
+  cursor: grab;
+}
+
+.live {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.15);
+  flex: 0 0 auto;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+.widget.stale .live {
+  background: var(--orange);
+  box-shadow: 0 0 0 3px rgba(255, 159, 10, 0.16);
+}
+
+.title {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  color: var(--label);
+  white-space: nowrap;
+}
+
+.sync {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--label-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 96px;
+  font-variant-numeric: tabular-nums;
+}
+.widget.stale .sync { color: var(--orange); }
+
+.gear {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--label-3);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+.widget:hover .gear,
+.gear:focus-visible { opacity: 1; }
+.gear:hover { background: var(--fill-strong); color: var(--label); }
+.gear:active { background: var(--hairline); }
+.gear:focus-visible { outline: 2px solid rgba(10, 132, 255, 0.55); outline-offset: 1px; }
+
+/* ── 宠物舞台 ───────────────────────────────────────────── */
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 2px;
+}
+#pet {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 点一下时冒出的一个小提示 */
+.bubble {
+  position: absolute;
+  top: 6px;
+  right: 34px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.96);
+  color: #ff6b86;
+  font-size: 13px;
+  line-height: 1;
+  box-shadow: 0 0.5px 0 rgba(255, 255, 255, 0.9) inset, 0 1px 2px rgba(20, 20, 40, 0.1),
+    0 8px 18px -8px rgba(20, 20, 40, 0.3);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.bubble.hidden {
+  opacity: 0;
+  transform: translateY(3px) scale(0.9);
+}
+
+.reminder {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 270px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #3a3a44;
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: 0 1px 2px rgba(20, 20, 40, 0.12), 0 8px 18px -8px rgba(20, 20, 40, 0.3);
+  pointer-events: auto;
+  transform: translateX(-50%);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.reminder.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(-4px);
+}
+.reminder > span {
+  flex: 1 1 auto;
+}
+.reminder button {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: #f0eef4;
+  color: #55536a;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.reminder button:hover {
+  background: #e5e2ee;
+}
+
+/* ── 指标区 ─────────────────────────────────────────────── */
+.metrics {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 46px;
+  gap: 0;
+  border-radius: 15px;
+  background: rgba(120, 120, 128, 0.075);
+  box-shadow: inset 0 0 0 0.5px rgba(60, 60, 67, 0.06);
+  overflow: hidden;
+  padding: 2px 4px;
+}
+
+.metric {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  transition: background 0.2s ease;
+}
+.metric:hover { background: rgba(120, 120, 128, 0.08); }
+
+.metric .glyph {
+  display: flex;
+  color: var(--accent, var(--label-2));
+  opacity: 0.95;
+  margin-bottom: 3px;
+}
+.metric b {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.012em;
+  color: var(--label);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  white-space: nowrap;
+}
+.metric small {
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  color: var(--label-3);
+  white-space: nowrap;
+}
+
+.metric.dim .glyph { opacity: 0.38; }
+.metric.dim b { color: var(--label-3); font-weight: 500; }
+
+/* 紧凑：图标与数值并排，一屏能塞更多维度 */
+.widget.compact .metrics { grid-auto-rows: 28px; border-radius: 13px; }
+.widget.compact .metric {
+  flex-direction: row;
+  gap: 4px;
+  justify-content: center;
+}
+.widget.compact .metric small { display: none; }
+.widget.compact .metric .glyph { margin-bottom: 0; }
+.widget.compact .metric b { font-size: 13px; }
+
+/* 空数据：一句话说明，不摆占位数字 */
+.metrics.is-empty { display: block; }
+.metrics.is-empty .empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.metrics.is-empty .empty b {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--label-2);
+  letter-spacing: 0.01em;
+}
+.metrics.is-empty .empty small {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--label-3);
+}
+
+/* ── 功能模块卡 ─────────────────────────────────────────── */
+.metrics.is-off,
+.modules.is-off {
+  display: none;
+}
+.modules {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+.module-card {
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: rgba(120, 120, 128, 0.075);
+  box-shadow: inset 0 0 0 0.5px rgba(60, 60, 67, 0.06);
+}
+.module-card.tone-warn {
+  background: rgba(255, 159, 10, 0.14);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 159, 10, 0.25);
+}
+.module-card.tone-muted {
+  opacity: 0.72;
+}
+.mc-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.mc-head b {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--label);
+}
+.mc-head span {
+  margin-left: auto;
+  font-size: 9.5px;
+  color: var(--label-3);
+}
+.mc-primary {
+  margin-top: 1px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--label);
+}
+.mc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 4px;
+}
+.mc-chip {
+  font-size: 9.5px;
+  color: var(--label-3);
+}
+.mc-chip b {
+  margin-left: 3px;
+  color: var(--label-2);
+}
+.mc-chip.stale b {
+  color: var(--label-3);
+}
+.mc-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+}
+.mc-actions button {
+  padding: 1px 7px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--fill-strong, rgba(120, 120, 128, 0.14));
+  color: var(--label-2);
+  font: inherit;
+  font-size: 9.5px;
+  cursor: pointer;
+}
+
+/* ── 宠物浮窗：只有宠物，整窗透明 ─────────────────────── */
+html:has(body.petpage),
+body.petpage {
+  background: transparent;
+}
+
+.petstage {
+  position: absolute;
+  inset: 0;
+  /* 透明窗里没有卡面，宠物就是全部内容 */
+}
+
+.petstage #pet {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.petpage .bubble {
+  top: 15%;
+  right: 13%;
+}
+
+.petpage body,
+.petpage { cursor: default; }
