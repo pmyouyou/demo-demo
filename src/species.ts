@@ -2,8 +2,9 @@
  * 角色（生肖）花名册。
  *
  * 十二生肖各是一套独立素材：`public/pet/zodiac/<id>_<pose>.webp`。
- * 目前「鼠 / 兔 / 狗」有完整五态（站 / 走 / 跑 / 睡 / 玩），其余九个只有站姿，
- * 缺的姿态由 `resolvePose()` 回退到同生肖的站姿——不会串到别的动物身上。
+ * 每个生肖都配齐五态（站 / 走 / 跑 / 睡 / 玩）：鼠、兔、狗是原始套图，
+ * 其余九个的走跑睡玩由 `scripts/import_poses.py` 从站姿图派生后抠图入库。
+ * 仍然缺的个别姿态由 `resolvePose()` 回退到同生肖的其他姿态——不会串到别的动物身上。
  */
 import type { PetState } from "./state";
 
@@ -19,36 +20,38 @@ export interface SpeciesDef {
   branch: string;
   /** 已有姿态 */
   poses: Partial<Record<PetState, string>>;
-  /** 是否已配齐五态 */
-  ready: boolean;
 }
 
 const asset = (id: SpeciesId, pose: string) => `pet/zodiac/${id}_${pose}.webp`;
 
-function pack(id: SpeciesId, name: string, branch: string, full: boolean): SpeciesDef {
-  const base: Partial<Record<PetState, string>> = { idle: asset(id, "idle") };
-  if (full) {
-    base.walk = asset(id, "walk");
-    base.run = asset(id, "run");
-    base.sleep = asset(id, "sleep");
-    base.play = asset(id, "play");
-  }
-  return { id, name, branch, poses: base, ready: full };
+function pack(id: SpeciesId, name: string, branch: string): SpeciesDef {
+  return {
+    id,
+    name,
+    branch,
+    poses: {
+      idle: asset(id, "idle"),
+      walk: asset(id, "walk"),
+      run: asset(id, "run"),
+      sleep: asset(id, "sleep"),
+      play: asset(id, "play"),
+    },
+  };
 }
 
 export const SPECIES: SpeciesDef[] = [
-  pack("rat", "鼠", "子", true),
-  pack("ox", "牛", "丑", false),
-  pack("tiger", "虎", "寅", false),
-  pack("rabbit", "兔", "卯", true),
-  pack("dragon", "龙", "辰", false),
-  pack("snake", "蛇", "巳", false),
-  pack("horse", "马", "午", false),
-  pack("goat", "羊", "未", false),
-  pack("monkey", "猴", "申", false),
-  pack("rooster", "鸡", "酉", false),
-  pack("dog", "狗", "戌", true),
-  pack("pig", "猪", "亥", false),
+  pack("rat", "鼠", "子"),
+  pack("ox", "牛", "丑"),
+  pack("tiger", "虎", "寅"),
+  pack("rabbit", "兔", "卯"),
+  pack("dragon", "龙", "辰"),
+  pack("snake", "蛇", "巳"),
+  pack("horse", "马", "午"),
+  pack("goat", "羊", "未"),
+  pack("monkey", "猴", "申"),
+  pack("rooster", "鸡", "酉"),
+  pack("dog", "狗", "戌"),
+  pack("pig", "猪", "亥"),
 ];
 
 export const DEFAULT_SPECIES: SpeciesId = "rabbit";
@@ -77,14 +80,15 @@ export function saveSpecies(id: SpeciesId) {
 
 /**
  * 某个姿态该用哪张图：优先自身，其次近亲姿态，最后站姿。
- * 走/跑互相兜底，睡/玩/其余一律回落到站姿。
+ * 走/跑互相兜底，睡/玩回落到站姿，其余一律站姿。
  */
 export function resolvePose(species: SpeciesDef, state: PetState): string {
   const p = species.poses;
   const order: PetState[] =
     state === "run"
       ? ["run", "walk", "idle"]
-      : state === "walk"
+      : state === "walk" || state === "crawl"
+        // 爬行没有单独素材，借走路姿势慢慢挪，腿在动就不会像贴图平移
         ? ["walk", "run", "idle"]
         : state === "jump"
           // 腾空时用冲刺姿势，四肢舒展，比坐着凭空升起自然
