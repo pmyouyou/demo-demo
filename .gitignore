@@ -22,3 +22,7 @@ tmp/
 .DS_Store
 Thumbs.db
 __pycache__/
+
+# 素材派生过程的中间产物（生成图源 + 截图预览）
+art/zodiac/gen/
+.tmpv/
