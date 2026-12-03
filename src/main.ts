@@ -112,6 +112,8 @@ function pickNext(): { state: PetState; ms: number } {
   const tired = sleepMin >= 0 && sleepMin < 330;
   const barelyMoved = steps >= 0 && steps < 2500;
   const didMove = steps >= 8000;
+  // 只有站姿图的生肖不能位移，否则就是「站着一张图平移」的滑步
+  const canTravel = rig.canTravel();
 
   // 深夜：大部分时间睡，偶尔翻身露个肚皮
   if (night) {
@@ -122,17 +124,17 @@ function pickNext(): { state: PetState; ms: number } {
 
   const pool: Candidate[] = [
     ["idle", 2.6, [2600, 6000]],
-    ["walk", barelyMoved ? 1.4 : 3.0, [4000, 9000]],
-    ["run", didMove ? 2.4 : 1.0, [2200, 4200]],
+    ["walk", canTravel ? (barelyMoved ? 1.4 : 3.0) : 0, [4000, 9000]],
+    ["run", canTravel ? (didMove ? 2.4 : 1.0) : 0, [2200, 4200]],
     ["jump", 1.1, [1300, 1300]],
-    ["crawl", barelyMoved ? 2.0 : 0.7, [3000, 5200]],
+    ["crawl", canTravel ? (barelyMoved ? 2.0 : 0.7) : 0, [3000, 5200]],
     ["play", tired ? 0.5 : 1.8, [3200, 6000]],
     ["belly", tired ? 2.2 : 1.0, [4000, 8000]],
     ["sleep", tired ? 2.6 : 0.5, [8000, 16000]],
   ];
 
   // 同一个动作很少连着来两遍，免得看着像卡住
-  const filtered = pool.filter(([s]) => s !== lastState);
+  const filtered = pool.filter(([s, w]) => s !== lastState && w > 0);
   const total = filtered.reduce((n, [, w]) => n + w, 0);
   let r = Math.random() * total;
   for (const [s, w, [lo, hi]] of filtered) {
@@ -143,6 +145,8 @@ function pickNext(): { state: PetState; ms: number } {
 }
 
 function enter(next: PetState, ms: number) {
+  // 站姿版生肖没有走/跑图，位移状态一律退回站姿，避免滑步
+  if (SPEED[next] && !rig.canTravel()) next = "idle";
   lastState = state;
   state = next;
   until = ms > 0 ? performance.now() + ms : 0;
@@ -209,6 +213,11 @@ function dprNow() {
 /** 拖动与点击的分界：手指按下到松开位移小于 4px 才算"点了一下" */
 let downAt = { x: 0, y: 0, t: 0 };
 let dragging = false;
+/** 上次单击的时间：340ms 内再点一次算双击 */
+let lastClickAt = 0;
+let dotTimer = 0;
+/** 外观配置在这里留一份，点击气泡等即时反馈要用 */
+let appCfg: AppConfig | null = null;
 
 document.body.addEventListener("mousedown", (e) => {
   if (e.button !== 0) return;
@@ -234,22 +243,37 @@ document.body.addEventListener("mouseup", async () => {
   document.body.classList.remove("dragging");
   if (dragging) return;
   if (performance.now() - downAt.t > 700) return;
-  // 点一下 = 打开总面板（配置都在里面）
-  try {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke("open_settings");
-  } catch {
-    /* 浏览器预览无此命令 */
+  const now = performance.now();
+  // 单击 = 摸一下：冒爱心 + 小气泡（气泡由「点它冒小气泡」开关控制）
+  rig.poke(now);
+  if (now - lastClickAt < 340) {
+    lastClickAt = 0;
+    // 双击 = 打开总面板
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("open_settings");
+    } catch {
+      /* 浏览器预览无此命令 */
+    }
+    return;
   }
+  lastClickAt = now;
+  if (appCfg?.appearance.showBubbleTail !== false) showDot("♥");
 });
+
+/** 宠物头顶的小气泡：给一次点击/右键一点即时反馈 */
+function showDot(icon: string, ms = 1100) {
+  dotIcon.textContent = icon;
+  dot.classList.remove("hidden");
+  window.clearTimeout(dotTimer);
+  dotTimer = window.setTimeout(clearBubble, ms);
+}
 
 // 右键：摸一下，眯眼开心
 document.body.addEventListener("contextmenu", (e) => {
   e.preventDefault();
   rig.poke(performance.now());
-  dotIcon.textContent = "♥";
-  dot.classList.remove("hidden");
-  setTimeout(clearBubble, 1200);
+  showDot("♥");
 });
 
 // 健康数据变了：立刻重算"该不该摊着"，不用等下个整周期
@@ -273,6 +297,8 @@ import("@tauri-apps/api/event")
   .then(({ listen }) =>
     listen<{ id: string }>("smartpets://species-changed", (e) => {
       rig.setSpecies(e.payload.id as Parameters<typeof rig.setSpecies>[0]);
+      // 换成站姿版生肖时，正在走的动作要立刻停下，否则会切着图滑步
+      if (SPEED[state] && !rig.canTravel()) enter("idle", 1400);
     }),
   )
   .catch(() => {});
@@ -288,6 +314,7 @@ import("@tauri-apps/api/event")
 
 /** 外观：主题、大小、置顶，改了立刻生效 */
 onConfig((cfg: AppConfig) => {
+  appCfg = cfg;
   rig.setTheme(cfg.appearance.theme);
   scale = cfg.appearance.scale;
   stage.style.transform = `scale(${scale})`;
@@ -309,6 +336,20 @@ async function applyTopmost(on: boolean) {
 window.addEventListener("resize", () => {
   fitCanvas();
 });
+
+/** 拖到另一块屏幕上时 DPR 会变，resize 不一定触发，单独盯一次 */
+function watchDpr() {
+  const mq = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+  mq.addEventListener(
+    "change",
+    () => {
+      fitCanvas();
+      watchDpr();
+    },
+    { once: true },
+  );
+}
+watchDpr();
 
 fitCanvas();
 startReminders(showReminder);
