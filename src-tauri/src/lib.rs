@@ -427,10 +427,11 @@ pub fn run() {
                 });
             }
 
+            let open = MenuItem::with_id(app, "open", "打开面板", true, None::<&str>)?;
             let show = MenuItem::with_id(app, "show", "显示宠物", true, None::<&str>)?;
             let hide = MenuItem::with_id(app, "hide", "隐藏宠物", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &hide, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &show, &hide, &quit])?;
 
             let mut builder = TrayIconBuilder::with_id("main")
                 .menu(&menu)
@@ -443,6 +444,9 @@ pub fn run() {
 
             builder
                 .on_menu_event(|app, event| match event.id.as_ref() {
+                    "open" => {
+                        let _ = open_settings(app.clone());
+                    }
                     "show" => {
                         if let Some(w) = app.get_webview_window("pet") {
                             let _ = w.show();
