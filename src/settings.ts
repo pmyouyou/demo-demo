@@ -78,11 +78,9 @@ function renderSpecies() {
   for (const sp of SPECIES) {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = `species-item${sp.id === current ? " active" : ""}${sp.ready ? "" : " pose-only"}`;
+    b.className = `species-item${sp.id === current ? " active" : ""}`;
     b.dataset.id = sp.id;
-    b.title = sp.ready
-      ? `${sp.name}：站、走、跑、睡、玩齐全`
-      : `${sp.name}：目前只有站姿，会留在原地卖萌`;
+    b.title = `${sp.name}：站、走、跑、睡、玩齐全`;
     b.innerHTML = `<img src="${sp.poses.idle}" alt="${sp.name}" /><b>${sp.branch}·${sp.name}</b>`;
     b.addEventListener("click", () => selectSpecies(sp.id));
     box.appendChild(b);
@@ -90,17 +88,12 @@ function renderSpecies() {
   updateSpeciesHint(current);
 }
 
-const SPECIES_HINT_DEFAULT = "十二生肖各是一只独立的幼崽，选一个陪你。";
+const SPECIES_HINT_DEFAULT = "十二生肖各是一只独立的幼崽，站、走、跑、睡、玩都齐全，选一个陪你。";
 
-/** 站姿版生肖要讲清楚差别，不然用户会以为它坏了 */
-function updateSpeciesHint(id: SpeciesId) {
+function updateSpeciesHint(_id: SpeciesId) {
   const hint = $("species-hint");
   if (!hint) return;
-  const sp = SPECIES.find((s) => s.id === id);
-  hint.textContent =
-    sp && !sp.ready
-      ? `${sp.branch}·${sp.name} 目前只有站姿：会留在原地做小动作，不会到处走。补齐动作后自动解锁。`
-      : SPECIES_HINT_DEFAULT;
+  hint.textContent = SPECIES_HINT_DEFAULT;
 }
 
 let speciesTimer = 0;
