@@ -112,7 +112,7 @@ function pickNext(): { state: PetState; ms: number } {
   const tired = sleepMin >= 0 && sleepMin < 330;
   const barelyMoved = steps >= 0 && steps < 2500;
   const didMove = steps >= 8000;
-  // 只有站姿图的生肖不能位移，否则就是「站着一张图平移」的滑步
+  // 兜底：万一哪个生肖缺了走/跑图，就别放位移动作，否则会「站着一张图平移」
   const canTravel = rig.canTravel();
 
   // 深夜：大部分时间睡，偶尔翻身露个肚皮
@@ -145,7 +145,7 @@ function pickNext(): { state: PetState; ms: number } {
 }
 
 function enter(next: PetState, ms: number) {
-  // 站姿版生肖没有走/跑图，位移状态一律退回站姿，避免滑步
+  // 兜底：缺走/跑图的生肖不允许进入位移状态，避免滑步
   if (SPEED[next] && !rig.canTravel()) next = "idle";
   lastState = state;
   state = next;
@@ -297,7 +297,7 @@ import("@tauri-apps/api/event")
   .then(({ listen }) =>
     listen<{ id: string }>("smartpets://species-changed", (e) => {
       rig.setSpecies(e.payload.id as Parameters<typeof rig.setSpecies>[0]);
-      // 换成站姿版生肖时，正在走的动作要立刻停下，否则会切着图滑步
+      // 换到的生肖若缺走/跑图，正在走的动作要立刻停下，否则会切着图滑步
       if (SPEED[state] && !rig.canTravel()) enter("idle", 1400);
     }),
   )
