@@ -326,7 +326,11 @@ export class PetRig {
     const sheet = img.naturalWidth === FRAME_W * SHEET_COLS;
     const iw = sheet ? FRAME_W : img.naturalWidth;
     const ih = sheet ? FRAME_H : img.naturalHeight;
-    return (pose.fit === "h" ? pose.size / ih : pose.size / iw) * this.scaleFactor(w, h);
+    // 蜷着睡、四脚腾空的姿势是横着长的，只按高度缩放会把窗口撑破，
+    // 所以宽度也设一道上限，取两者更小的那个。
+    const byH = pose.size / ih;
+    const byW = (w * 0.94) / iw;
+    return Math.min(byH, byW) * this.scaleFactor(w, h);
   }
 
   /** 窗口尺寸变化时整体等比缩放，基准是 340×340 */
