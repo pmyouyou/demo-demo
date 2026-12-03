@@ -68,7 +68,8 @@ type Drive = {
 const DRIVES: Record<string, Partial<Drive>> = {
   idle: { rate: 0.5, legF: 2.5, legH: 2, bob: 0, head: 0.9, ear: 5, tail: 4, tilt: 0, breath: 1.1, shin: 10, float: 1.1, squash: 1, headDown: 0 },
   // 兔子主要靠后腿蹬地，前腿只做很小的落地缓冲；摆幅太大反而会从胸下露出边缘
-  walk: { rate: 0.5, legF: 5, legH: 26, bob: 0, head: 1.4, ear: 5, tail: 7, tilt: 0.5, breath: 1.2, shin: 8, float: 2.4, squash: 1, headDown: 0 },
+  // 腿不能转，走路的节奏交给「一蹦一蹦」的起伏：bob 是百分比单位，260 约等于屏幕上抬 6px
+  walk: { rate: 1.1, legF: 5, legH: 26, bob: 400, head: 1.6, ear: 6, tail: 8, tilt: 1.4, breath: 1.0, shin: 8, float: 40, squash: 1, headDown: 0 },
   run: { rate: 1.5, legF: 6, legH: 25, bob: 3.2, head: 2.6, ear: 9, tail: 12, tilt: 2.6, breath: 0.3, shin: 40, float: 0.9, squash: 1, headDown: 0 },
   play: { rate: 1.9, legF: 27, legH: 22, bob: 4, head: 2.6, ear: 12, tail: 14, tilt: -1.6, breath: 0.3, shin: 34, float: 1.4, squash: 1, headDown: 0 },
   jump: { rate: 2.2, legF: 3, legH: 10, bob: 13, head: 1.6, ear: 12, tail: 10, tilt: -3.2, breath: 0.2, shin: 46, float: 0.6, squash: 1, headDown: 0 },
