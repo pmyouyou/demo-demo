@@ -143,6 +143,14 @@ export class PetRig {
     this.loadRig();
   }
 
+  /**
+   * 这个生肖有没有专门的走/跑姿势图。
+   * 没有的话，位移状态会拿站姿图平移，看起来就是「滑步」——行为机据此禁掉走动。
+   */
+  canTravel(): boolean {
+    return Boolean(this.species.poses.walk);
+  }
+
   private sprite(src: string): Sprite {
     let s = this.sprites.get(src);
     if (!s) {
@@ -267,7 +275,7 @@ export class PetRig {
       ctx.filter = FILTERS[this.theme] ?? FILTERS.sakura;
       this.skel.draw(ctx, now, dt, this.state, groundY, x, size, faceDir);
       ctx.restore();
-      this.hearts(ctx, now, groundY - size * 0.5);
+      this.hearts(ctx, now, x, groundY - size * 0.94);
       return;
     }
 
@@ -310,7 +318,7 @@ export class PetRig {
     ctx.restore();
 
     if (this.state === "sleep") this.zzz(ctx, now, anchorX + drawW * 0.24, anchorY - drawH * 0.62);
-    this.hearts(ctx, now, anchorY - drawH * 0.5);
+    this.hearts(ctx, now, anchorX, anchorY - drawH * 0.94);
   }
 
   /** 某个姿势在窗口里的绘制倍率 */
@@ -357,16 +365,37 @@ export class PetRig {
     ctx.restore();
   }
 
-  private hearts(ctx: CanvasRenderingContext2D, now: number, y: number) {
+  /**
+   * 摸一下冒的爱心：位置跟着宠物当前站位，不写死在窗口中央。
+   * 用路径画而不是文字符号——白毛上 16px 的 ♥ 基本看不见，这里加白描边和投影才浮得起来。
+   */
+  private hearts(ctx: CanvasRenderingContext2D, now: number, x: number, y: number) {
     this.pokes = this.pokes.filter((p) => now - p.at < 1100);
     for (const p of this.pokes) {
       const k = (now - p.at) / 1100;
+      const pop = 1 + 0.22 * Math.sin(Math.min(1, k * 3.2) * Math.PI);
+      const s = 11 * pop;
+      const cx = x + (p.x - 0.5) * 46 + k * 14;
+      const cy = y - 10 - k * 46;
       ctx.save();
-      ctx.globalAlpha = 0.9 * (1 - k);
-      ctx.fillStyle = "#ff7d9c";
-      ctx.font = "16px -apple-system, 'Segoe UI Symbol', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("♥", 170 + k * 16, y - 12 - k * 46);
+      ctx.globalAlpha = 0.95 * (1 - k * k);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + s * 0.4);
+      ctx.bezierCurveTo(cx - s * 1.15, cy - s * 0.35, cx - s * 0.45, cy - s * 1.05, cx, cy - s * 0.32);
+      ctx.bezierCurveTo(cx + s * 0.45, cy - s * 1.05, cx + s * 1.15, cy - s * 0.35, cx, cy + s * 0.4);
+      ctx.closePath();
+      const g = ctx.createLinearGradient(cx, cy - s, cx, cy + s);
+      g.addColorStop(0, "#ff9db4");
+      g.addColorStop(1, "#f0557d");
+      ctx.fillStyle = g;
+      ctx.shadowColor = "rgba(180,60,95,0.35)";
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 1;
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.stroke();
       ctx.restore();
     }
   }
